@@ -52,12 +52,7 @@
                 <pc-entity name="ball" position="0 0.3 11" scale="0.6 0.6 0.6">
                     <pc-render type="sphere" cast-shadows></pc-render>
                     <pc-script>
-                        <pc-script-instance
-                            name="ballController"
-                            max-speed="4.5"
-                            moto="moto"
-                            moto-speed="8"
-                        ></pc-script-instance>
+                        <pc-script-instance name="ballController" max-speed="4.5"></pc-script-instance>
                         <pc-script-instance name="occlusionGhost" opacity="0.55"></pc-script-instance>
                         <pc-script-instance name="roomReveal" seen="0.1"></pc-script-instance>
                     </pc-script>

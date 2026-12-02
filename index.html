@@ -1,46 +1,133 @@
 <!doctype html>
-<html lang="en">
+<html lang="de">
     <head>
         <meta charset="UTF-8" />
         <link rel="icon" type="image/png" href="/src/assets/playcanvas.png" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>PlayCanvas + Web Components</title>
+        <title>La calle de la Luna – Präpositionen lernen</title>
     </head>
     <body>
         <pc-app>
             <pc-scene>
-                <pc-entity name="camera" position="0 0 3">
-                    <pc-camera clear-color="#8099e6"></pc-camera>
+                <!-- Fixed point of view: in the middle of the street, looking down it towards the blue house -->
+                <pc-entity name="camera" position="0 9 24" rotation="-18 0 0">
+                    <pc-camera clear-color="#9fc4e8" fov="50" far-clip="200"></pc-camera>
                 </pc-entity>
 
-                <pc-entity name="light" rotation="45 0 0">
-                    <pc-light></pc-light>
+                <pc-entity name="sun" rotation="55 35 0">
+                    <pc-light
+                        type="directional"
+                        intensity="1.3"
+                        color="#fff4e0"
+                        cast-shadows
+                        shadow-distance="80"
+                        shadow-resolution="2048"
+                        shadow-bias="0.3"
+                        normal-offset-bias="0.05"
+                    ></pc-light>
                 </pc-entity>
 
-                <!-- Scripts come from src/scripts/ and are attached by name, with their settings as attributes -->
-                <pc-entity name="cube">
-                    <pc-render type="box"></pc-render>
+                <!-- The street, built from primitives after src/game/level.ts -->
+                <pc-entity name="world">
                     <pc-script>
-                        <pc-script-instance name="rotate" speed="45" wobble="10"></pc-script-instance>
+                        <pc-script-instance name="streetWorld"></pc-script-instance>
                     </pc-script>
                 </pc-entity>
 
-                <!-- Simple animation without code, like A-Frame's animation component -->
-                <pc-entity name="ball" position="-1.2 0 0" scale="0.4 0.4 0.4">
-                    <pc-render type="sphere"></pc-render>
+                <!-- A motorcycle in front of the cinema, to get on with space -->
+                <pc-entity name="moto" position="-5.6 0 -2.5">
+                    <pc-script>
+                        <pc-script-instance name="motorcycle"></pc-script-instance>
+                    </pc-script>
+                </pc-entity>
+
+                <!-- A car parked on the right, facing the end of the street; space gets in and out -->
+                <pc-entity name="car" position="2.9 0 6">
+                    <pc-script>
+                        <pc-script-instance name="carModel"></pc-script-instance>
+                    </pc-script>
+                </pc-entity>
+
+                <!-- The ball: arrow keys roll it, space climbs ladders -->
+                <pc-entity name="ball" position="0 0.3 11" scale="0.6 0.6 0.6">
+                    <pc-render type="sphere" cast-shadows></pc-render>
                     <pc-script>
                         <pc-script-instance
-                            name="animate"
-                            property="position"
-                            to="-1.2 0.8 0"
-                            dur="1200"
-                            loop
-                            yoyo
+                            name="ballController"
+                            max-speed="4.5"
+                            moto="moto"
+                            moto-speed="8"
                         ></pc-script-instance>
+                        <pc-script-instance name="occlusionGhost" opacity="0.55"></pc-script-instance>
+                        <pc-script-instance name="roomReveal" seen="0.1"></pc-script-instance>
+                    </pc-script>
+                </pc-entity>
+
+                <!-- Sentences, arrows and highlights -->
+                <pc-entity name="narrator">
+                    <pc-script>
+                        <pc-script-instance name="placeNarrator" ball="ball" camera="camera"></pc-script-instance>
                     </pc-script>
                 </pc-entity>
             </pc-scene>
         </pc-app>
+
+        <div class="hud">
+            <section id="help" class="panel help">
+                <h1>La calle de la Luna</h1>
+                <p>
+                    <kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> Kugel rollen<br />
+                    <kbd>Leertaste</kbd> (Espacio) Leiter, Motorrad, Auto oder Brunnen: rein und raus<br />
+                    Kurz stillhalten neben Stuhl, Tisch oder Bank: Die Kugel setzt sich.<br />
+                    <kbd>T</kbd> Deutsche Übersetzung an/aus<br />
+                    <kbd>I</kbd> Diese Hilfe ein/aus<br />
+                    <kbd>F2</kbd> Prüfungsmodus: markierte Wörter eintippen, <kbd>Enter</kbd> prüft,
+                    <kbd>Tab</kbd> überspringt, <kbd>Ctrl</kbd> statt Leertaste für Aktionen
+                </p>
+                <p class="legend">
+                    <span class="dot blue"></span> Bezug: vom Gegenstand zur Kugel
+                    <span class="dot orange"></span> Bewegung
+                </p>
+            </section>
+
+            <div class="buttons">
+                <button id="exam" class="pill" type="button" aria-pressed="false" title="Prüfungsmodus (F2)">
+                    Examen
+                </button>
+                <button id="toggle-de" class="pill" type="button" title="Deutsche Übersetzung (T)">DE</button>
+                <button
+                    id="info"
+                    class="info"
+                    type="button"
+                    aria-controls="help"
+                    aria-expanded="true"
+                    title="Hilfe (I)"
+                >
+                    i
+                </button>
+            </div>
+
+            <p id="hint" class="hint"></p>
+
+            <section id="congrats" class="congrats" aria-live="polite">
+                <p class="big">¡Enhorabuena!</p>
+                <p class="es">Has completado todas las frases.</p>
+                <p class="de">Glückwunsch! Du hast alle Sätze ausgefüllt.</p>
+                <p class="es score-es"></p>
+                <p class="de score-de"></p>
+                <p class="close">Clic o tecla para cerrar · Klick oder Taste zum Schließen</p>
+            </section>
+
+            <div class="caption place">
+                <p id="say-es" class="es"></p>
+                <p id="say-de" class="de"></p>
+            </div>
+
+            <div id="event" class="caption event">
+                <p id="event-es" class="es"></p>
+                <p id="event-de" class="de"></p>
+            </div>
+        </div>
 
         <script type="module" src="/src/main.ts"></script>
     </body>

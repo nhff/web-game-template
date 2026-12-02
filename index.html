@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <link rel="icon" type="image/png" href="/src/assets/playcanvas.png" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>PlayCanvas + Web Components</title>
+    </head>
+    <body>
+        <pc-app>
+            <pc-scene>
+                <pc-entity name="camera" position="0 0 3">
+                    <pc-camera clear-color="#8099e6"></pc-camera>
+                </pc-entity>
+
+                <pc-entity name="light" rotation="45 0 0">
+                    <pc-light></pc-light>
+                </pc-entity>
+
+                <!-- Scripts come from src/scripts/ and are attached by name, with their settings as attributes -->
+                <pc-entity name="cube">
+                    <pc-render type="box"></pc-render>
+                    <pc-script>
+                        <pc-script-instance name="rotate" speed="45" wobble="10"></pc-script-instance>
+                    </pc-script>
+                </pc-entity>
+
+                <!-- Simple animation without code, like A-Frame's animation component -->
+                <pc-entity name="ball" position="-1.2 0 0" scale="0.4 0.4 0.4">
+                    <pc-render type="sphere"></pc-render>
+                    <pc-script>
+                        <pc-script-instance
+                            name="animate"
+                            property="position"
+                            to="-1.2 0.8 0"
+                            dur="1200"
+                            loop
+                            yoyo
+                        ></pc-script-instance>
+                    </pc-script>
+                </pc-entity>
+            </pc-scene>
+        </pc-app>
+
+        <script type="module" src="/src/main.ts"></script>
+    </body>
+</html>

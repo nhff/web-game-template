@@ -44,8 +44,13 @@ export class RoomReveal extends Script {
         const c = this.ctrl;
         if (!c) return rooms;
         const p = this.entity.getPosition();
-        const cafe = { ...CAFE.r, x1: CAFE.r.x1 + 0.4 };
-        if (c.level === 'street' && shapeContains({ kind: 'rect', r: cafe }, p.x, p.z)) rooms.add('cafe');
+        // Inside the walls, or in the doorway; not outside against the front wall
+        const r = CAFE.r;
+        const room = { ...r, x1: r.x1 - CAFE.wall };
+        const doorway = { x0: r.x1 - CAFE.wall, x1: r.x1 + 0.4, z0: CAFE.door.z0, z1: CAFE.door.z1 };
+        const inCafe =
+            shapeContains({ kind: 'rect', r: room }, p.x, p.z) || shapeContains({ kind: 'rect', r: doorway }, p.x, p.z);
+        if (c.level === 'street' && inCafe) rooms.add('cafe');
         if (c.level === 'sewer' || c.ladder?.bottom.level === 'sewer') rooms.add('sewer');
         return rooms;
     }

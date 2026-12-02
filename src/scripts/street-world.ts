@@ -84,14 +84,7 @@ export class StreetWorld extends Script {
             this.slab(r, -0.1, 0, asphalt, undefined, false);
         }
         this.slab(sw, -0.1, 0, revealable('sewer', material('#4a4d55')), undefined, false);
-        for (const r of [
-            STREET.walkL,
-            STREET.walkR,
-            STREET.walkSouthL,
-            STREET.walkSouthR,
-            STREET.walkNorth,
-            STREET.alley
-        ]) {
+        for (const r of [STREET.walkL, STREET.walkR, STREET.walkSouthL, STREET.walkSouthR, STREET.walkNorth]) {
             this.slab(r, 0, 0.03, walk, undefined, false);
         }
         this.slab(STREET.patio, 0, 0.03, material('#a9b58f'), undefined, false);

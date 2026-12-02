@@ -67,6 +67,12 @@
                 <pc-entity name="narrator">
                     <pc-script>
                         <pc-script-instance name="placeNarrator" ball="ball" camera="camera"></pc-script-instance>
+                        <pc-script-instance
+                            name="examHints"
+                            ball="ball"
+                            delay="120"
+                            min-solved="70"
+                        ></pc-script-instance>
                     </pc-script>
                 </pc-entity>
             </pc-scene>
@@ -78,11 +84,12 @@
                 <p>
                     <kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd> Kugel rollen<br />
                     <kbd>Leertaste</kbd> (Espacio) Leiter, Motorrad, Auto oder Brunnen: rein und raus<br />
-                    Kurz stillhalten neben Stuhl, Tisch oder Bank: Die Kugel setzt sich.<br />
+                    Neben Stuhl, Tisch oder Bank: <kbd>Leertaste</kbd> setzt sich drauf.<br />
                     <kbd>T</kbd> Deutsche Übersetzung an/aus<br />
                     <kbd>I</kbd> Diese Hilfe ein/aus<br />
                     <kbd>F2</kbd> Prüfungsmodus: markierte Wörter eintippen, <kbd>Enter</kbd> prüft,
-                    <kbd>Tab</kbd> überspringt, <kbd>Ctrl</kbd> statt Leertaste für Aktionen
+                    <kbd>Tab</kbd> überspringt, <kbd>Ctrl</kbd> statt Leertaste für Aktionen. Ab 70 gelösten Feldern
+                    gibt es nach 2 Minuten ohne Tippen einen Tipp.
                 </p>
                 <p class="legend">
                     <span class="dot blue"></span> Bezug: vom Gegenstand zur Kugel
@@ -108,6 +115,9 @@
             </div>
 
             <p id="hint" class="hint"></p>
+
+            <!-- Exam mode: a tip after a while without typing -->
+            <p id="exam-hint" class="exam-hint"></p>
 
             <section id="congrats" class="congrats" aria-live="polite">
                 <p class="big">¡Enhorabuena!</p>

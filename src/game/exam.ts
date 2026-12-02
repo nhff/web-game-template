@@ -9,8 +9,8 @@ import type { Text } from './level';
  *
  * A gap is the same wherever the same words are said of the same object, or of the same kind of
  * object: "debajo de | mesa" is one gap in every sentence about being under a table, and
- * "delante del | building" one for the café, the cinema and the supermarket; "choca contra" is one
- * gap whatever the ball runs into. Once a gap was
+ * "delante del | building" one for the café, the cinema and the supermarket; "choca contra",
+ * "junto a" and "al lado del/de" are one gap each, whatever they are said of. Once a gap was
  * answered right it is solved everywhere for this round, and shows in its usual colour. A wrong
  * answer shows the right words in red while the sentence is on screen, and is asked again next
  * time. Green and red only show for what was just answered.
@@ -48,26 +48,39 @@ const split = (es: string) => es.split(/\*\*(.+?)\*\*/);
 /** The usual look: marked phrases in bold */
 export const markup = (s: string) => escape(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 
-/** Phrases that are one gap whatever they are said of */
-const ANY_OBJECT = new Set(['chocacontra']);
+/**
+ * Phrases that are one gap whatever they are said of: "choca contra", "junto a", and "al lado
+ * del" (masculine) and "al lado de" (feminine) as one gap each
+ */
+const ANY_OBJECT = new Set(['chocacontra', 'juntoa', 'alladodel', 'alladode']);
 
-/** Buildings (shops, the cinema, the post office, the blue house …) count as one kind of object, so do walls */
-const BUILDINGS = ['cafe', 'cine', 'supermercado', 'farmacia', 'oficina de correos', 'panaderia', 'casa azul'];
+/**
+ * Kinds of objects that count as the same thing, so the same words said of any of them are one
+ * gap: buildings (shops, the cinema, the post office, the blue house …), walls, furniture
+ * (including the sunshade and the awning) and vehicles.
+ */
+const KINDS: [string, string[]][] = [
+    ['building', ['cafe', 'cine', 'supermercado', 'farmacia', 'oficina de correos', 'panaderia', 'casa azul']],
+    ['wall', ['pared', 'muro']],
+    ['furniture', ['mesa', 'silla', 'banco', 'mostrador', 'sombrilla', 'toldo']],
+    ['vehicle', ['coche', 'moto']]
+];
 
 /**
  * The kind of object a gap is about, from the words after it: "la pared del cine" → "wall",
- * "el café y la farmacia" → "building", "la mesa, …" → "mesa". Empty when nothing follows.
+ * "el café y la farmacia" → "building", "la fuente." → "fuente". Empty when nothing follows, or
+ * when the next words only join on the rest of the sentence ("… y se aleja de nosotros").
  */
 function objectKind(after: string): string {
     const words = after
         .split(/[,.:;]/)[0]
         .normalize('NFD')
-        .replace(/[̀-ͯ]/g, '')
+        .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
         .trim()
         .replace(/^(el|la|los|las|al|del|a la|de la|de|a)\s+/, '');
-    if (/^(pared|muro)\b/.test(words)) return 'wall';
-    if (BUILDINGS.some((b) => words.startsWith(b))) return 'building';
+    if (/^(y|e|o|u)(\s|$)/.test(words)) return '';
+    for (const [kind, nouns] of KINDS) if (nouns.some((n) => words.startsWith(n))) return kind;
     return words.split(/\s+/)[0] ?? '';
 }
 
@@ -116,9 +129,46 @@ class Exam {
     }
 
     /** Tells the exam every sentence the game can show */
-    setCatalog(texts: Text[]) {
+    setCatalog(all: Text[]) {
+        // Sentences that take several actions in a row are shown, not asked
+        const texts = all.filter((t) => t.exam !== false);
         this.catalog = new Set(texts.flatMap((t) => gapsOf(t.es).map((g) => g.key)));
+        this.examples.clear();
+        for (const t of texts) {
+            for (const g of gapsOf(t.es)) {
+                const list = this.examples.get(g.key) ?? [];
+                if (!list.includes(t)) list.push(t);
+                this.examples.set(g.key, list);
+            }
+        }
         this.changed();
+    }
+
+    /** The sentences each gap appears in, for hints */
+    private examples = new Map<string, Text[]>();
+
+    /** When something was last typed, in milliseconds (performance.now) */
+    private lastInput = performance.now();
+
+    /** Seconds since anything was typed, or since the exam started */
+    idleSeconds() {
+        return (performance.now() - this.lastInput) / 1000;
+    }
+
+    /** The gaps of the sentences on screen right now */
+    shownKeys(): Set<string> {
+        const keys = new Set<string>();
+        for (const box of this.boxes.values()) {
+            if (box.text && this.visible(box)) for (const g of box.gaps) keys.add(g.key);
+        }
+        return keys;
+    }
+
+    /** Gaps not solved yet, each with the sentences it appears in */
+    openGapsLeft(): { key: string; sentences: Text[] }[] {
+        return [...this.catalog]
+            .filter((key) => !this.solved.has(key))
+            .map((key) => ({ key, sentences: this.examples.get(key) ?? [] }));
     }
 
     /** Gaps solved out of all there are; and the answers right, out of all checked */
@@ -152,26 +202,31 @@ class Exam {
 
     toggle() {
         this.enabled = !this.enabled;
+        this.lastInput = performance.now();
         this.solved.clear();
         this.drafts.clear();
         this.checked = 0;
         this.rightAnswers = 0;
         this.active = null;
-        for (const [id, box] of this.boxes) this.setBox(id, box.el, box.text);
+        // Both boxes get their gaps first, then they are drawn together
+        for (const [id, box] of this.boxes) this.boxes.set(id, { ...box, gaps: this.gapsFor(box.text) });
+        this.ensureActive();
+        this.render();
         document.body.classList.toggle('exam', this.enabled);
         this.changed();
     }
 
     /** Shows a sentence in one of the two boxes, with gaps while the exam is on */
     setBox(id: BoxId, el: HTMLElement, text: Text | null) {
-        const gaps: Gap[] =
-            text && this.enabled
-                ? gapsOf(text.es).map((g) => ({ ...g, state: this.solved.has(g.key) ? 'right' : 'open', fresh: false }))
-                : [];
-        this.boxes.set(id, { el, text, gaps });
+        this.boxes.set(id, { el, text, gaps: this.gapsFor(text) });
         if (this.active?.box === id) this.active = null;
         this.ensureActive();
         this.render();
+    }
+
+    private gapsFor(text: Text | null): Gap[] {
+        if (!text || !this.enabled || text.exam === false) return [];
+        return gapsOf(text.es).map((g) => ({ ...g, state: this.solved.has(g.key) ? 'right' : 'open', fresh: false }));
     }
 
     private draft(box: Box, index: number): string {
@@ -235,6 +290,7 @@ class Exam {
         // These keys belong to the typing now, not to the game or other shortcuts
         e.preventDefault();
         e.stopImmediatePropagation();
+        this.lastInput = performance.now();
         this.ensureActive();
         const box = this.active ? this.boxes.get(this.active.box) : undefined;
         const index = this.active?.index ?? -1;
@@ -284,6 +340,7 @@ class Exam {
                     if (i % 2 === 0) return escape(part);
                     const index = (i - 1) / 2;
                     const gap = box.gaps[index];
+                    if (!gap) return `<b>${escape(part)}</b>`;
                     const answer = escape(gap.answer);
                     if (gap.state === 'wrong') return `<b class="wrong">${answer}</b>`;
                     if (gap.state === 'right' && gap.fresh) return `<b class="right">${answer}</b>`;

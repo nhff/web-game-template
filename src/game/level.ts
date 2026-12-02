@@ -17,6 +17,11 @@ export const BALL_RADIUS = 0.3;
 export interface Text {
     es: string;
     de: string;
+    /**
+     * False for sentences that take several actions in a row to see (circling the fountain,
+     * turning at the crossing): they show filled in during the exam, and aren't asked
+     */
+    exam?: false;
 }
 
 const t = (es: string, de: string): Text => ({ es, de });
@@ -88,7 +93,6 @@ export const STREET = {
     walkSouthR: rect(4, 34, -23.5, -20),
     walkNorth: rect(-34, 34, -32.5, -29),
     crossing: rect(-4, 4, -22.6, -21.2),
-    alley: rect(-15, -7.5, 0, 2),
     patio: rect(-10, 10, -48, -40)
 };
 
@@ -115,7 +119,7 @@ export const BUILDINGS: Building[] = [
     },
     {
         id: 'cine',
-        r: rect(-15, -7.5, -9.5, 0),
+        r: rect(-15, -7.5, -9.5, 1),
         height: 5.5,
         color: '#b85c5c',
         sign: 'CINE',
@@ -170,7 +174,7 @@ export const BUILDINGS: Building[] = [
     // Blocks around the edges, which nothing refers to
     {
         id: 'fillCafe',
-        r: rect(-15, -12.5, 2, 14),
+        r: rect(-15, -12.5, 1, 14),
         height: 3.5,
         color: '#9a9488',
         side: 'none',
@@ -215,7 +219,7 @@ export const ARCH = { r: rect(-1.8, 1.8, -40, -32.5), height: 3.2 };
 /** The café at the start of the street on the left, which the ball can enter through its door */
 export const CAFE = {
     // Narrower than its neighbours, so all of the room stays in the picture
-    r: rect(-12.5, -7.5, 2, 14),
+    r: rect(-12.5, -7.5, 1, 14),
     height: 4.2,
     wall: 0.25,
     // The door sits at the front corner, towards the camera; the awning covers only the shop window
@@ -353,12 +357,14 @@ export interface Seat {
     x: number;
     z: number;
     top: number;
-    /** The ball sits down when it rests inside `area` but outside `exclude` */
+    /** The action key sits the ball down while it is inside `area` but outside `exclude` */
     area: Shape;
     exclude?: Shape;
     text: Text;
     enter: Text;
     leave: Text;
+    /** The hint bubble's words for sitting down, as an infinitive */
+    hint: Text;
     hl: string;
 }
 
@@ -378,6 +384,7 @@ export const SEATS: Seat[] = [
             ),
             enter: t('La bola **se sube a** la mesa.', 'Die Kugel **klettert auf den** Tisch.'),
             leave: t('La bola **se baja de** la mesa.', 'Die Kugel **springt vom** Tisch **herunter**.'),
+            hint: t('subirse a la mesa', 'auf den Tisch klettern'),
             hl: `${tb.id}-table`
         },
         ...[1, -1].map((s): Seat => ({
@@ -393,6 +400,7 @@ export const SEATS: Seat[] = [
             ),
             enter: t('La bola **se sienta en** la silla.', 'Die Kugel **setzt sich auf den** Stuhl.'),
             leave: t('La bola **se baja de** la silla.', 'Die Kugel **steigt vom** Stuhl **herunter**.'),
+            hint: t('sentarse en la silla', 'sich auf den Stuhl setzen'),
             hl: `${tb.id}-chair${s > 0 ? 'a' : 'b'}`
         }))
     ]),
@@ -409,6 +417,7 @@ export const SEATS: Seat[] = [
         ),
         enter: t('La bola **se sienta en el** banco.', 'Die Kugel **setzt sich auf die** Sitzbank.'),
         leave: t('La bola **se levanta del** banco.', 'Die Kugel **steht von der** Sitzbank **auf**.'),
+        hint: t('sentarse en el banco', 'sich auf die Bank setzen'),
         hl: 'bench'
     }
 ];
@@ -863,16 +872,6 @@ export const ZONES: Zone[] = [
             [m.id]
         )
     ),
-    // The alley between the café and the cinema
-    zone(
-        S,
-        R(STREET.alley),
-        30,
-        'La bola está **en el** callejón, **entre** el café y el cine.',
-        'Die Kugel ist **in der** Gasse, **zwischen dem** Café und dem Kino.',
-        [cafeBox, facade('cine')],
-        ['cafe', 'cine']
-    ),
     // Inside the café
     zone(
         S,
@@ -979,12 +978,6 @@ export const AREAS: Area[] = [
             'La bola **sale del** café: ahora está **fuera**.',
             'Die Kugel **kommt aus dem** Café: jetzt ist sie **draußen**.'
         )
-    },
-    {
-        level: S,
-        shape: R(STREET.alley),
-        enter: t('La bola **entra en** el callejón.', 'Die Kugel rollt **in die** Gasse.'),
-        exit: t('La bola **sale del** callejón.', 'Die Kugel rollt **aus der** Gasse.')
     },
     {
         level: S,

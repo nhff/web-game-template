@@ -67,13 +67,6 @@ export class BallController extends Script {
      */
     climbSpeed = 1.6;
 
-    /**
-     * Seconds the ball rests beside a seat before it climbs onto it.
-     *
-     * @attribute
-     */
-    seatDelay = 0.8;
-
     /** The vehicles found in the scene (see src/game/vehicles.ts), and the one the ball is in */
     vehicles: Vehicle[] = [];
 
@@ -105,10 +98,8 @@ export class BallController extends Script {
 
     private pressed = new Set<string>();
 
-    private idle = 0;
-
-    /** The seat just left, not sat on again until the ball has moved away from it */
-    private lastSeat: Seat | null = null;
+    /** Which way the ball came from when it sat down, to get off on that side again */
+    private sitFrom = new Vec3(0, 0, 1);
 
     private hop: { from: Vec3; to: Vec3; t: number; then: () => void } | null = null;
 
@@ -234,16 +225,22 @@ export class BallController extends Script {
                         this.getIn(vehicle);
                         break;
                     }
+                    const seat = this.nearSeat();
+                    if (seat) {
+                        this.sit(seat);
+                        break;
+                    }
                     if (this.fountainAction() !== 0) {
                         this.climbFountain();
                         break;
                     }
                 }
                 this.roll(dt, ix, iz);
-                this.trySit(dt, ix !== 0 || iz !== 0);
                 break;
             case 'seat':
+                // Off with an arrow key, towards it; or with the action key, back where it came from
                 if (arrowPressed && (ix !== 0 || iz !== 0)) this.leaveSeat(ix, iz);
+                else if (space) this.leaveSeat(this.sitFrom.x, this.sitFrom.z);
                 break;
             case 'ladder':
                 this.climb(dt, iz);
@@ -481,18 +478,12 @@ export class BallController extends Script {
         v.entity.setEulerAngles(0, (v.yaw * 180) / Math.PI, 0);
     }
 
-    private trySit(dt: number, moving: boolean) {
-        if (this.lastSeat && !shapeContains(this.lastSeat.area, this.pos.x, this.pos.z, 0.4)) this.lastSeat = null;
-        if (moving || this.speed > 0.25 || this.level !== 'street') {
-            this.idle = 0;
-            return;
-        }
-        this.idle += dt;
-        if (this.idle < this.seatDelay) return;
+    /** The chair, table or bench the ball stands beside, nearest first */
+    nearSeat(): Seat | null {
+        if (this.state !== 'free' || this.level !== 'street' || this.inFountain) return null;
         let best: Seat | null = null;
         let bestD = Infinity;
         for (const s of SEATS) {
-            if (s === this.lastSeat) continue;
             if (!shapeContains(s.area, this.pos.x, this.pos.z)) continue;
             if (s.exclude && shapeContains(s.exclude, this.pos.x, this.pos.z)) continue;
             const d = Math.hypot(this.pos.x - s.x, this.pos.z - s.z) - (s.kind === 'table' ? 0.6 : 0);
@@ -501,10 +492,14 @@ export class BallController extends Script {
                 bestD = d;
             }
         }
-        if (!best) return;
-        const seat = best;
-        this.idle = 0;
+        return best;
+    }
+
+    private sit(seat: Seat) {
         this.vel.set(0, 0, 0);
+        this.sitFrom.set(this.pos.x - seat.x, 0, this.pos.z - seat.z);
+        if (this.sitFrom.length() < 0.01) this.sitFrom.set(0, 0, 1);
+        this.sitFrom.normalize();
         this.fireEvent(seat.enter, 50, new Vec3(0, 1, 0));
         this.startHop(new Vec3(seat.x, seat.top + BALL_RADIUS, seat.z), () => {
             this.state = 'seat';
@@ -516,7 +511,6 @@ export class BallController extends Script {
         const seat = this.seat!;
         this.fireEvent(seat.leave, 50, new Vec3(ix, -0.6, iz).normalize());
         this.seat = null;
-        this.lastSeat = seat;
         // Land beside the seat in the direction of the key, then let collisions settle it
         const reach = seat.kind === 'table' ? 1.0 : 0.75;
         const landing = new Vec3(seat.x + ix * reach, BALL_RADIUS, seat.z + iz * reach);

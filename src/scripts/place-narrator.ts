@@ -65,32 +65,35 @@ const START_TEXT: Record<Dir, Text> = {
     right: { es: 'La bola rueda **hacia la derecha**.', de: 'Die Kugel rollt **nach rechts**.' }
 };
 
+// Only "sigue todo recto" is asked in the exam; the direction is already in the sentence
 const STRAIGHT_TEXT: Record<Dir, Text> = {
-    fwd: { es: 'La bola **sigue todo recto hacia adelante**.', de: 'Die Kugel rollt **immer geradeaus vorwärts**.' },
+    fwd: { es: 'La bola **sigue todo recto** hacia adelante.', de: 'Die Kugel rollt **immer geradeaus** vorwärts.' },
     back: {
-        es: 'La bola **sigue todo recto hacia atrás**, hacia nosotros.',
-        de: 'Die Kugel rollt **immer geradeaus rückwärts**, auf uns zu.'
+        es: 'La bola **sigue todo recto** hacia atrás, hacia nosotros.',
+        de: 'Die Kugel rollt **immer geradeaus** rückwärts, auf uns zu.'
     },
     left: {
-        es: 'La bola **sigue todo recto hacia la izquierda**.',
-        de: 'Die Kugel rollt **geradeaus nach links** weiter.'
+        es: 'La bola **sigue todo recto** hacia la izquierda.',
+        de: 'Die Kugel rollt **immer geradeaus** nach links.'
     },
     right: {
-        es: 'La bola **sigue todo recto hacia la derecha**.',
-        de: 'Die Kugel rollt **geradeaus nach rechts** weiter.'
+        es: 'La bola **sigue todo recto** hacia la derecha.',
+        de: 'Die Kugel rollt **immer geradeaus** nach rechts.'
     }
 };
 
 const CROSS_TEXT: Text = { es: 'La bola **cruza** la calle.', de: 'Die Kugel **überquert** die Straße.' };
 
 const ACROSS_TEXT: Text = {
-    es: 'La bola **cruza** la avenida del Sol y **sigue recto hacia** la casa azul.',
-    de: 'Die Kugel **überquert** die Avenida del Sol und rollt **geradeaus weiter zum** blauen Haus.'
+    es: 'La bola **cruza** la avenida del Sol y **sigue recto** hacia la casa azul.',
+    de: 'Die Kugel **überquert** die Avenida del Sol und rollt **geradeaus weiter** zum blauen Haus.',
+    exam: false
 };
 
 const AROUND_TEXT: Text = {
     es: 'La bola **da una vuelta alrededor de** la fuente.',
-    de: 'Die Kugel **dreht eine Runde um den** Brunnen.'
+    de: 'Die Kugel **dreht eine Runde um den** Brunnen.',
+    exam: false
 };
 
 /** Every sentence the game can show, for the exam mode to know when all were answered */
@@ -119,6 +122,7 @@ function allSentences(): Text[] {
 const SIDE = { left: { es: 'a la izquierda', de: 'links' }, right: { es: 'a la derecha', de: 'rechts' } };
 
 /** What to say when the ball changes from direction `from` to `to` */
+/** At the crossing the turns take several actions in a row, so they are only shown, not asked */
 function turnText(from: Dir, to: Dir, inJunction: boolean): Text {
     const along = (x: Dir) => (x === 'fwd' || x === 'back' ? 'z' : 'x');
     if (along(from) === along(to)) {
@@ -140,7 +144,8 @@ function turnText(from: Dir, to: Dir, inJunction: boolean): Text {
         return inJunction
             ? {
                   es: `La bola **gira ${es}** y sigue **por** la avenida del Sol.`,
-                  de: `Die Kugel **biegt ${de} ab** und rollt die Avenida del Sol **entlang**.`
+                  de: `Die Kugel **biegt ${de} ab** und rollt die Avenida del Sol **entlang**.`,
+                  exam: false
               }
             : { es: `La bola **gira ${es}**.`, de: `Die Kugel **biegt nach ${de} ab**.` };
     }
@@ -148,7 +153,8 @@ function turnText(from: Dir, to: Dir, inJunction: boolean): Text {
         return inJunction
             ? {
                   es: 'La bola **gira** y rueda **hacia adelante**, **hacia** la casa azul.',
-                  de: 'Die Kugel **biegt ab** und rollt **vorwärts, zum** blauen Haus.'
+                  de: 'Die Kugel **biegt ab** und rollt **vorwärts, zum** blauen Haus.',
+                  exam: false
               }
             : {
                   es: 'La bola **gira** y rueda **hacia adelante**.',
@@ -158,7 +164,8 @@ function turnText(from: Dir, to: Dir, inJunction: boolean): Text {
     return inJunction
         ? {
               es: 'La bola **gira** y rueda **hacia atrás**: **entra en** la calle de la Luna.',
-              de: 'Die Kugel **biegt ab** und rollt **rückwärts in die** Calle de la Luna.'
+              de: 'Die Kugel **biegt ab** und rollt **rückwärts in die** Calle de la Luna.',
+              exam: false
           }
         : {
               es: 'La bola **gira** y rueda **hacia atrás**, hacia nosotros.',
@@ -384,7 +391,8 @@ export class PlaceNarrator extends Script {
             const d = v.def;
             t = {
                 es: text.es.replace(/^La bola está /, d.place.es).replace(/^La bola rueda /, d.move.es),
-                de: text.de.replace(/^Die Kugel ist /, d.place.de).replace(/^Die Kugel rollt /, d.move.de)
+                de: text.de.replace(/^Die Kugel ist /, d.place.de).replace(/^Die Kugel rollt /, d.move.de),
+                exam: text.exam
             };
             byVehicle.set(v, t);
         }
@@ -616,7 +624,7 @@ export class PlaceNarrator extends Script {
             key = '<kbd>↑</kbd><kbd>↓</kbd>';
             action = { es: 'subir o bajar', de: 'hinauf- oder hinunterklettern' };
         } else if (c.state === 'seat') {
-            key = arrows;
+            key = `${space} ${arrows}`;
             action = { es: 'bajarse', de: 'absteigen' };
         } else if (c.state === 'drive' && c.riding) {
             key = space;
@@ -625,12 +633,14 @@ export class PlaceNarrator extends Script {
             key = space;
             const near = c.nearLadder();
             const vehicle = c.nearVehicle();
+            const seat = c.nearSeat();
             const fountain = c.fountainAction();
             if (near)
                 action = near.atTop
                     ? { es: 'bajar por la escalera', de: 'die Leiter hinunterklettern' }
                     : { es: 'subir por la escalera', de: 'die Leiter hinaufklettern' };
             else if (vehicle) action = vehicle.def.hint;
+            else if (seat) action = seat.hint;
             else if (fountain > 0) action = { es: 'meterse en la fuente', de: 'in den Brunnen steigen' };
             else if (fountain < 0) action = { es: 'salir de la fuente', de: 'aus dem Brunnen steigen' };
         }

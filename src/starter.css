@@ -298,6 +298,13 @@ kbd {
     text-align: left;
     vertical-align: bottom;
     white-space: pre;
+    /* The captions let clicks through to the game; gaps take them, to choose where to type */
+    cursor: text;
+    pointer-events: auto;
+}
+
+.gap:hover:not(.active) {
+    background: #7cc0ff22;
 }
 
 .gap:empty::before {

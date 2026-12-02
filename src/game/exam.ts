@@ -121,6 +121,8 @@ class Exam {
 
     constructor() {
         window.addEventListener('keydown', (e) => this.onKey(e), { capture: true });
+        // A click on an open gap makes it the one to type into, as Tab would
+        document.addEventListener('pointerdown', (e) => this.onPointer(e));
     }
 
     /** Called when the mode is switched on or off, and as answers are checked */
@@ -277,6 +279,19 @@ class Exam {
         this.active = open[(i + 1) % open.length];
     }
 
+    private onPointer(e: PointerEvent) {
+        if (!this.enabled) return;
+        const el = (e.target as HTMLElement | null)?.closest<HTMLElement>('.gap');
+        if (!el) return;
+        const box = el.dataset.box as BoxId | undefined;
+        const index = Number(el.dataset.index);
+        if (!box || !this.openGaps().some((g) => g.box === box && g.index === index)) return;
+        e.preventDefault();
+        this.active = { box, index };
+        this.lastInput = performance.now();
+        this.render();
+    }
+
     private onKey(e: KeyboardEvent) {
         if (e.code === 'F2') {
             e.preventDefault();
@@ -349,7 +364,7 @@ class Exam {
                     const active = this.active?.box === id && this.active.index === index;
                     const width = `${Math.max(3, gap.answer.length * 0.55)}em`;
                     const draft = escape(this.draft(box, index));
-                    return `<span class="gap${active ? ' active' : ''}" style="min-width:${width}">${draft}</span>`;
+                    return `<span class="gap${active ? ' active' : ''}" data-box="${id}" data-index="${index}" style="min-width:${width}">${draft}</span>`;
                 })
                 .join('');
         }
